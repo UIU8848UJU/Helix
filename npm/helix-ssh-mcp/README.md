@@ -9,12 +9,21 @@ npm install -g helix-ssh-mcp
 helix-ssh-mcp install
 ```
 
-`install` creates the config, writes `HELIX_AI_GUIDE.md` next to it, and registers
+`install` creates the config (Harness defaults), writes `HELIX_AI_GUIDE.md` next to it,
+adds a marker-delimited block to the user-level `~/.claude/CLAUDE.md`, and registers
 `helix-ssh` with Claude Code (user scope) and Codex when each CLI is on PATH. Missing
 clients are reported with their manual `mcp add` command. Restart the client afterwards
 and ask it to call `helix_help`; `localGuide` points at the installed guide.
 
-The daemon binary is installed as a platform-specific optional dependency:
+Offline single-file install:
+
+```bash
+npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz
+```
+
+This tarball carries both Windows and Linux x64 daemons under `platform/`. When
+installed from the registry, the daemon binary is also available as a platform-specific
+optional dependency:
 
 - `helixd-win32-x64` (Windows x64)
 - `helixd-linux-x64-gnu` (Linux x64, glibc >= 2.35; built on Ubuntu 22.04)
@@ -35,13 +44,13 @@ claude mcp remove helix-ssh
 npm uninstall -g helix-ssh-mcp helixd-win32-x64
 ```
 
-`uninstall --purge` also deletes the local `ssh-mcp.json` and `HELIX_AI_GUIDE.md`.
+`uninstall --purge` also deletes the local `ssh-mcp.json`, `HELIX_AI_GUIDE.md`, and the
+`helix-ssh` block from `~/.claude/CLAUDE.md` (other content is preserved).
 The daemon must be stopped before `npm uninstall`, otherwise Windows keeps
 running the deleted binary until it is terminated.
 
 ## Notes
 
-This package is prepared but not yet published. Before publishing, check that
-the name is available; otherwise rename the three packages under `npm/`
-(`helix-ssh-mcp`, `helixd-win32-x64`, `helixd-linux-x64-gnu`) and publish the
-platform packages first.
+0.5.1 includes the `install` command, bundled platform binaries, the operations
+guide and CLAUDE.md integration. Publish order for registry updates: platform
+packages first (`helixd-win32-x64`, `helixd-linux-x64-gnu`), then `helix-ssh-mcp`.

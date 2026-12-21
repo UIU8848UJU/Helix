@@ -168,6 +168,9 @@ try {
   const installGuide = path.join(installRoot, "HELIX_AI_GUIDE.md");
   const claudeLog = path.join(temp, "claude.log");
   const codexLog = path.join(temp, "codex.log");
+  const claudeMemory = path.join(temp, "claude-memory", "CLAUDE.md");
+  fs.mkdirSync(path.dirname(claudeMemory), { recursive: true });
+  fs.writeFileSync(claudeMemory, "# Existing rules\n\nKeep this line.\n");
   const installResult = run(
     "install CLI",
     process.execPath,
@@ -178,6 +181,7 @@ try {
         PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ""}`,
         HELIX_SSH_CONFIG: installConfig,
         HELIX_AI_GUIDE: installGuide,
+        HELIX_CLAUDE_MD: claudeMemory,
         CLAUDE_LOG: claudeLog,
         CODEX_LOG: codexLog,
       },
@@ -186,9 +190,18 @@ try {
   const installOutput = `${installResult.stdout ?? ""}${installResult.stderr ?? ""}`;
   const claudeCalls = fs.existsSync(claudeLog) ? fs.readFileSync(claudeLog, "utf8") : "";
   const codexCalls = fs.existsSync(codexLog) ? fs.readFileSync(codexLog, "utf8") : "";
+  const installedConfig = fs.existsSync(installConfig) ? JSON.parse(fs.readFileSync(installConfig, "utf8")) : {};
+  const memoryText = fs.existsSync(claudeMemory) ? fs.readFileSync(claudeMemory, "utf8") : "";
   check("install CLI exits 0", installResult.status === 0, installOutput);
   check("install CLI creates config", fs.existsSync(installConfig), installOutput);
+  check("install CLI writes Harness settings", installedConfig.settings?.allowHostMutation === true
+    && installedConfig.settings?.strictHostKeyChecking === false
+    && installedConfig.settings?.maxConcurrentCommands === 4, JSON.stringify(installedConfig.settings));
   check("install CLI writes the guide", fs.existsSync(installGuide) && fs.statSync(installGuide).size > 1000, installOutput);
+  check("install CLI writes CLAUDE.md block", memoryText.includes("<!-- helix-ssh:start -->")
+    && memoryText.includes(`HELIX_AI_GUIDE`), memoryText);
+  check("install CLI points CLAUDE.md at the guide", memoryText.includes(installGuide), memoryText);
+  check("install CLI preserves existing CLAUDE.md", memoryText.includes("Keep this line."), memoryText);
   check("install CLI registers user-scope MCP", claudeCalls.includes("mcp add helix-ssh --scope user"), claudeCalls);
   check("install CLI passes the guide path", claudeCalls.includes(`HELIX_AI_GUIDE=${installGuide}`), claudeCalls);
   check("install CLI registers Codex", codexCalls.includes("mcp add helix-ssh"), codexCalls);
@@ -237,9 +250,12 @@ try {
     "uninstall --purge (guide)",
     process.execPath,
     [path.join(installedMain, "bin", "helix-ssh-mcp.mjs"), "uninstall", "--purge"],
-    { env: { ...cliEnv, HELIX_SSH_CONFIG: installConfig, HELIX_AI_GUIDE: installGuide } },
+    { env: { ...cliEnv, HELIX_SSH_CONFIG: installConfig, HELIX_AI_GUIDE: installGuide, HELIX_CLAUDE_MD: claudeMemory } },
   );
+  const purgedMemory = fs.existsSync(claudeMemory) ? fs.readFileSync(claudeMemory, "utf8") : "";
   check("uninstall --purge removes guide", !fs.existsSync(installGuide), `${purgeGuide.stdout ?? ""}${purgeGuide.stderr ?? ""}`);
+  check("uninstall --purge removes CLAUDE.md block", !purgedMemory.includes("<!-- helix-ssh:start -->")
+    && purgedMemory.includes("Keep this line."), purgedMemory);
 
   try { fs.rmSync(endpoint, { force: true }); } catch { /* pipe or socket already gone */ }
 
@@ -252,6 +268,59 @@ try {
   check("main package removed", !fs.existsSync(installedMain));
   check("platform package removed", !installedPlatform || !fs.existsSync(installedPlatform));
   check("bin shim removed", !fs.existsSync(binShim));
+
+  // Standalone tarball: install only helix-ssh-mcp-*.tgz (no platform package,
+  // optional deps omitted) to mimic copying one file to an offline host.
+  const standalonePrefix = path.join(temp, "standalone-prefix");
+  const standaloneInstall = run(
+    "npm install -g (standalone tarball)",
+    npm,
+    ["install", "-g", "--prefix", standalonePrefix, "--omit=optional", "--ignore-scripts", tarballs[0]],
+  );
+  check("standalone tarball installs", standaloneInstall.status === 0);
+  const standaloneModules = process.platform === "win32"
+    ? path.join(standalonePrefix, "node_modules")
+    : path.join(standalonePrefix, "lib", "node_modules");
+  const standaloneMain = path.join(standaloneModules, "helix-ssh-mcp");
+  const platformKey = process.platform === "win32" ? "win32-x64" : "linux-x64";
+  const bundledDaemon = path.join(standaloneMain, "platform", platformKey, daemonName);
+  check("standalone tarball ships bundled daemon", fs.existsSync(bundledDaemon), bundledDaemon);
+  const bundledHelp = fs.existsSync(bundledDaemon) ? run("bundled daemon --help", bundledDaemon, ["--help"]) : { status: 1 };
+  check("bundled daemon runs", bundledHelp.status === 0);
+  const standaloneBundle = path.join(standaloneMain, "bin", "helix-ssh-mcp.mjs");
+  const standaloneSmoke = run("standalone MCP smoke", process.execPath, [smokeScript, standaloneBundle]);
+  check("standalone MCP handshake", standaloneSmoke.status === 0, `${standaloneSmoke.stdout ?? ""}${standaloneSmoke.stderr ?? ""}`);
+  const standaloneConfig = path.join(temp, "standalone-install", "ssh-mcp.json");
+  const standaloneGuide = path.join(temp, "standalone-install", "HELIX_AI_GUIDE.md");
+  const standaloneClaude = path.join(temp, "standalone-install", "CLAUDE.md");
+  const standaloneEndpoint = process.platform === "win32"
+    ? String.raw`\\.\pipe\helix-standalone-${process.pid}`
+    : path.join(temp, "standalone.sock");
+  const standaloneEnv = {
+    ...process.env,
+    PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ""}`,
+    HELIX_SSH_CONFIG: standaloneConfig,
+    HELIX_AI_GUIDE: standaloneGuide,
+    HELIX_CLAUDE_MD: standaloneClaude,
+    HELIX_BROKER_ENDPOINT: standaloneEndpoint,
+    CLAUDE_LOG: claudeLog,
+    CODEX_LOG: codexLog,
+  };
+  const standaloneCli = run("standalone install CLI", process.execPath, [standaloneBundle, "install"], { env: standaloneEnv });
+  check("standalone install CLI exits 0", standaloneCli.status === 0, `${standaloneCli.stdout ?? ""}${standaloneCli.stderr ?? ""}`);
+  check("standalone install writes guide and CLAUDE.md",
+    fs.existsSync(standaloneGuide) && fs.existsSync(standaloneClaude)
+    && fs.readFileSync(standaloneClaude, "utf8").includes(standaloneGuide));
+  const standalonePurge = run("standalone uninstall --purge", process.execPath, [standaloneBundle, "uninstall", "--purge"], { env: standaloneEnv });
+  check("standalone purge removes local state",
+    standalonePurge.status === 0 && !fs.existsSync(standaloneConfig) && !fs.existsSync(standaloneGuide) && !fs.existsSync(standaloneClaude),
+    `${standalonePurge.stdout ?? ""}${standalonePurge.stderr ?? ""}`);
+  const standaloneUninstall = run(
+    "npm uninstall (standalone)",
+    npm,
+    ["uninstall", "-g", "--prefix", standalonePrefix, "helix-ssh-mcp"],
+  );
+  check("standalone uninstall clean", standaloneUninstall.status === 0 && !fs.existsSync(standaloneMain));
 } catch (error) {
   check("unexpected error", false, error.message);
 } finally {

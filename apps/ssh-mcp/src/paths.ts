@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -54,7 +55,25 @@ function bundledBrokerPath(): string | null {
       // optional dependency not installed for this platform
     }
   }
-  return null;
+  // Self-contained tarballs carry both platform daemons under platform/ so a
+  // single `npm install -g ./helix-ssh-mcp-*.tgz` works without registry access.
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const platformKey = process.platform === "win32"
+    ? "win32-x64"
+    : process.arch === "arm64"
+      ? "linux-arm64"
+      : "linux-x64";
+  const executable = process.platform === "win32" ? "helixd.exe" : "helixd";
+  const packaged = path.resolve(here, "..", "platform", platformKey, executable);
+  if (!fs.existsSync(packaged)) return null;
+  if (process.platform !== "win32") {
+    try {
+      fs.accessSync(packaged, fs.constants.X_OK);
+    } catch {
+      try { fs.chmodSync(packaged, 0o755); } catch { /* read-only install tree */ }
+    }
+  }
+  return packaged;
 }
 
 export function getCredentialBrokerPath(settings?: GlobalSettings): string {

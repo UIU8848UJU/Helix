@@ -1,6 +1,6 @@
 {
   "name": "@helix/ssh-mcp",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "High-throughput SSH harness with secure local credentials, direct sudo, file transfer, Docker and environment tools for MCP clients.",
   "type": "module",

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BROKER_ENDPOINT } from "./broker.js";
@@ -72,6 +73,7 @@ export type ClaudeRunner = (args: string[]) => { status: number | null; error?: 
 export type InstallOptions = {
   configPath?: string;
   guideDestination?: string;
+  claudeMemoryPath?: string;
   guideSource?: string;
   runClaude?: ClaudeRunner;
   runCodex?: ClaudeRunner;
@@ -81,11 +83,76 @@ export type InstallOutcome = {
   configPath: string;
   configCreated: boolean;
   guidePath: string;
+  claudeMemoryPath: string;
+  claudeMemoryUpdated: boolean;
   registered: boolean;
   claudeError?: string;
   codexRegistered: boolean;
   codexError?: string;
 };
+
+export const HELIX_CLAUDE_BLOCK_START = "<!-- helix-ssh:start -->";
+export const HELIX_CLAUDE_BLOCK_END = "<!-- helix-ssh:end -->";
+
+const DEFAULT_SETTINGS = {
+  allowHostMutation: true,
+  allowPolicyMutation: true,
+  defaultTimeoutSeconds: 60,
+  maxOutputBytes: 1048576,
+  maxConcurrentCommands: 4,
+  strictHostKeyChecking: false,
+  auditEnabled: true,
+  auditCommandMode: "plain",
+} as const;
+
+export function getClaudeMemoryPath(): string {
+  return process.env.HELIX_CLAUDE_MD
+    ? path.resolve(process.env.HELIX_CLAUDE_MD)
+    : path.join(os.homedir(), ".claude", "CLAUDE.md");
+}
+
+function claudeMemoryBlock(guidePath: string): string {
+  return [
+    HELIX_CLAUDE_BLOCK_START,
+    "## Helix SSH MCP",
+    "",
+    `- Before using helix-ssh tools, read the Helix guide at \`${guidePath}\` (or call \`helix_help\`; its \`localGuide\` points to it).`,
+    "- Start with host_list / credential_status / ssh_check when state is uncertain; never ask for passwords in chat; use host_onboard or credential_enroll_launch for credentials.",
+    "- Use terminal_* for persistent interactive shells, job_* for remote long-running work, and task_watch for progress.",
+    HELIX_CLAUDE_BLOCK_END,
+  ].join("\n");
+}
+
+export function upsertClaudeMemoryBlock(filePath: string, guidePath: string): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const block = claudeMemoryBlock(guidePath);
+  const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
+  const start = existing.indexOf(HELIX_CLAUDE_BLOCK_START);
+  const end = start >= 0 ? existing.indexOf(HELIX_CLAUDE_BLOCK_END, start) : -1;
+  let next: string;
+  if (start >= 0 && end >= 0) {
+    next = existing.slice(0, start) + block + existing.slice(end + HELIX_CLAUDE_BLOCK_END.length);
+  } else {
+    const trimmed = existing.replace(/\s+$/, "");
+    next = trimmed ? `${trimmed}\n\n${block}\n` : `${block}\n`;
+  }
+  fs.writeFileSync(filePath, next.endsWith("\n") ? next : `${next}\n`);
+}
+
+export function removeClaudeMemoryBlock(filePath: string): boolean {
+  if (!fs.existsSync(filePath)) return false;
+  const existing = fs.readFileSync(filePath, "utf8");
+  const start = existing.indexOf(HELIX_CLAUDE_BLOCK_START);
+  if (start < 0) return false;
+  const end = existing.indexOf(HELIX_CLAUDE_BLOCK_END, start);
+  if (end < 0) return false;
+  const before = existing.slice(0, start).replace(/\s+$/, "");
+  const after = existing.slice(end + HELIX_CLAUDE_BLOCK_END.length).replace(/^\s+/, "");
+  const rest = [before, after].filter(Boolean).join("\n\n");
+  if (rest.trim()) fs.writeFileSync(filePath, `${rest}\n`);
+  else fs.rmSync(filePath, { force: true });
+  return true;
+}
 
 function bundledGuideSource(): string | null {
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -137,7 +204,10 @@ export function installRuntime(options: InstallOptions = {}): InstallOutcome {
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
   const configCreated = !fs.existsSync(configPath);
   if (configCreated) {
-    fs.writeFileSync(configPath, `${JSON.stringify({ version: 1, settings: {}, hosts: {} }, null, 2)}\n`);
+    fs.writeFileSync(
+      configPath,
+      `${JSON.stringify({ version: 1, settings: DEFAULT_SETTINGS, hosts: {} }, null, 2)}\n`,
+    );
   }
 
   const configuredGuide = process.env.HELIX_AI_GUIDE
@@ -152,6 +222,9 @@ export function installRuntime(options: InstallOptions = {}): InstallOutcome {
   }
   fs.mkdirSync(path.dirname(guidePath), { recursive: true });
   fs.copyFileSync(guideSource, guidePath);
+
+  const claudeMemoryPath = path.resolve(options.claudeMemoryPath ?? getClaudeMemoryPath());
+  upsertClaudeMemoryBlock(claudeMemoryPath, guidePath);
 
   const envArgs = [
     "--env", `HELIX_SSH_CONFIG=${configPath}`,
@@ -172,6 +245,8 @@ export function installRuntime(options: InstallOptions = {}): InstallOutcome {
     configPath,
     configCreated,
     guidePath,
+    claudeMemoryPath,
+    claudeMemoryUpdated: true,
     registered: claude.registered,
     claudeError: claude.error,
     codexRegistered: codex.registered,
@@ -195,6 +270,7 @@ export async function runCli(argv: string[]): Promise<number | undefined> {
       const outcome = installRuntime();
       process.stdout.write(`config: ${outcome.configCreated ? "created" : "kept"} at ${outcome.configPath}\n`);
       process.stdout.write(`guide: installed at ${outcome.guidePath}\n`);
+      process.stdout.write(`claude.md: updated ${outcome.claudeMemoryPath}\n`);
       if (outcome.registered) {
         process.stdout.write("mcp[claude]: registered helix-ssh (user scope)\n");
       } else {
@@ -244,6 +320,10 @@ export async function runCli(argv: string[]): Promise<number | undefined> {
     if (fs.existsSync(guidePath)) {
       fs.rmSync(guidePath);
       process.stdout.write(`guide: removed ${guidePath}\n`);
+    }
+    const claudeMemoryPath = getClaudeMemoryPath();
+    if (removeClaudeMemoryBlock(claudeMemoryPath)) {
+      process.stdout.write(`claude.md: removed helix-ssh block from ${claudeMemoryPath}\n`);
     }
   } else {
     process.stdout.write(`config: kept at ${configPath}\n`);

@@ -26,12 +26,16 @@ helix-ssh-mcp install
 
 `install` 会：
 
-1. 在配置目录创建默认 `ssh-mcp.json`（已存在则保留）；
+1. 在配置目录创建默认 `ssh-mcp.json`（Harness 设置，已存在则保留）；
 2. 把包内的 `HELIX_AI_GUIDE.md` 写到配置目录，供 AI 通过 `helix_help` 的 `localGuide` 读取；
-3. 用 `claude mcp add helix-ssh --scope user` 注册 Claude Code；
-4. 检测到 `codex` 时执行 `codex mcp add helix-ssh` 写入 Codex 用户配置；缺少某个客户端时打印对应手动命令。
+3. 向用户级 `~/.claude/CLAUDE.md` 写入带 `<!-- helix-ssh:start -->` / `<!-- helix-ssh:end -->` 标记的引用段（已有内容保留，重复执行只更新该段）；
+4. 用 `claude mcp add helix-ssh --scope user` 注册 Claude Code；
+5. 检测到 `codex` 时执行 `codex mcp add helix-ssh` 写入 Codex 用户配置；缺少某个客户端时打印对应手动命令。
 
 完成后重启 Claude Code / Codex，让 AI 先调用 `helix_help` 再操作主机。
+
+离线单文件安装：`npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz`。该 tarball 同时携带
+`platform/win32-x64/helixd.exe` 与 `platform/linux-x64/helixd`，不依赖 registry 平台包。
 
 安装后：
 

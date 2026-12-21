@@ -288,10 +288,14 @@ npm install -g helix-ssh-mcp
 helix-ssh-mcp install
 ```
 
-`install` 会创建 `ssh-mcp.json`、把 `HELIX_AI_GUIDE.md` 写到配置目录，并注册 `helix-ssh`：
+`install` 会创建 `ssh-mcp.json`（Harness 默认设置）、把 `HELIX_AI_GUIDE.md` 写到配置目录、
+向用户级 `~/.claude/CLAUDE.md` 写入带 `<!-- helix-ssh:start -->` 标记的引用段，并注册 `helix-ssh`：
 Claude Code 使用 `--scope user`，检测到 Codex CLI 时同时写入 Codex 用户配置。缺少某个客户端时
 会打印对应的手动注册命令。完成后重启客户端，并让 AI 先调用 `helix_help`（其 `localGuide`
 指向已安装的使用指南）。
+
+离线单文件安装：`npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz`，包内同时携带
+Windows 与 Linux x64 的 `helixd`（`platform/win32-x64`、`platform/linux-x64`），不依赖 registry 平台包。
 
 `helix-ssh-mcp` 通过 optional dependency 自动安装对应平台的 `helixd`
 （`helixd-win32-x64` / `helixd-linux-x64-gnu`）。Rust 工具链、OpenSSL 与本地编译都不需要。
@@ -717,11 +721,15 @@ npm install -g helix-ssh-mcp
 helix-ssh-mcp install
 ```
 
-`install` creates `ssh-mcp.json`, writes `HELIX_AI_GUIDE.md` next to it, and registers
+`install` creates `ssh-mcp.json` (Harness defaults), writes `HELIX_AI_GUIDE.md` next to it,
+adds a marker-delimited block to the user-level `~/.claude/CLAUDE.md`, and registers
 `helix-ssh` with Claude Code in user scope (`claude mcp add --scope user`) and with
 Codex when its CLI is present. If a client is missing it prints the corresponding
 manual registration command. Restart the client afterwards and ask the agent to call
 `helix_help`; its `localGuide` field points at the installed guide.
+
+Offline single-file install: `npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz`.
+The tarball carries both Windows and Linux x64 `helixd` binaries under `platform/`.
 
 `helix-ssh-mcp` installs the matching `helixd` platform package
 (`helixd-win32-x64` / `helixd-linux-x64-gnu`) through an optional dependency.

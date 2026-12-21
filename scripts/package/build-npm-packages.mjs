@@ -48,16 +48,18 @@ copy(
 );
 
 // 3. stage the daemon binaries that are present locally
-const windowsBinary = path.join(root, "target", "release", "helixd.exe");
+const windowsBinary = process.env.HELIX_WINDOWS_BINARY ?? path.join(root, "target", "release", "helixd.exe");
 if (fs.existsSync(windowsBinary)) {
   copy(windowsBinary, path.join(root, "npm", "helixd-win32-x64", "bin", "helixd.exe"));
+  copy(windowsBinary, path.join(root, "npm", "helix-ssh-mcp", "platform", "win32-x64", "helixd.exe"));
 } else {
   console.warn("skip Windows daemon: target/release/helixd.exe not built");
 }
 
-const linuxBinary = path.join(root, "target", "release", "helixd");
+const linuxBinary = process.env.HELIX_LINUX_BINARY ?? path.join(root, "target", "release", "helixd");
 if (fs.existsSync(linuxBinary)) {
   copy(linuxBinary, path.join(root, "npm", "helixd-linux-x64-gnu", "bin", "helixd"), 0o755);
+  copy(linuxBinary, path.join(root, "npm", "helix-ssh-mcp", "platform", "linux-x64", "helixd"), 0o755);
 } else {
   console.warn("skip Linux daemon: build it on Linux before publishing that package");
 }
