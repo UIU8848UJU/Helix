@@ -1,6 +1,6 @@
 {
   "name": "helix-ai-infra",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "AI infrastructure monorepo for secure agent tools and MCP servers.",
   "type": "module",

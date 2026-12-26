@@ -1,6 +1,6 @@
 {
   "name": "helix-ssh-mcp",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Helix MCP server: persistent SSH/PTY/SFTP and task runtime for AI agents",
   "type": "module",
   "private": false,
@@ -17,8 +17,8 @@
     "node": ">=20"
   },
   "optionalDependencies": {
-    "helixd-win32-x64": "0.5.1",
-    "helixd-linux-x64-gnu": "0.5.1"
+    "helixd-win32-x64": "0.5.2",
+    "helixd-linux-x64-gnu": "0.5.2"
   },
   "license": "MIT",
   "repository": {

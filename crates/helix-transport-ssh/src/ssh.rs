@@ -1118,3 +1118,95 @@ mod output_tests {
         assert_eq!(text, "名称");
     }
 }
+
+#[cfg(test)]
+mod algorithm_tests {
+    use super::*;
+    use ssh2::MethodType;
+
+    fn supported(session: &Session, method: MethodType) -> Vec<String> {
+        session
+            .supported_algs(method)
+            .expect("query supported algorithms")
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn assert_contains(label: &str, actual: &[String], expected: &[&str]) {
+        for name in expected {
+            assert!(
+                actual.iter().any(|item| item == name),
+                "missing {label} algorithm {name}; supported: {actual:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn transport_offers_modern_and_legacy_algorithms() {
+        let session = Session::new().expect("create libssh2 session");
+
+        let kex = supported(&session, MethodType::Kex);
+        assert_contains(
+            "KEX",
+            &kex,
+            &[
+                "curve25519-sha256",
+                "curve25519-sha256@libssh.org",
+                "ecdh-sha2-nistp256",
+                "ecdh-sha2-nistp384",
+                "ecdh-sha2-nistp521",
+                "diffie-hellman-group-exchange-sha256",
+                "diffie-hellman-group16-sha512",
+                "diffie-hellman-group18-sha512",
+                "diffie-hellman-group14-sha256",
+                "diffie-hellman-group14-sha1",
+                "diffie-hellman-group1-sha1",
+            ],
+        );
+
+        let hostkeys = supported(&session, MethodType::HostKey);
+        assert_contains(
+            "host key",
+            &hostkeys,
+            &[
+                "ssh-ed25519",
+                "ecdsa-sha2-nistp256",
+                "ecdsa-sha2-nistp384",
+                "ecdsa-sha2-nistp521",
+                "rsa-sha2-512",
+                "rsa-sha2-256",
+                "ssh-rsa",
+            ],
+        );
+
+        let ciphers = supported(&session, MethodType::CryptCs);
+        assert_contains(
+            "cipher",
+            &ciphers,
+            &[
+                "chacha20-poly1305@openssh.com",
+                "aes256-gcm@openssh.com",
+                "aes128-gcm@openssh.com",
+                "aes256-ctr",
+                "aes192-ctr",
+                "aes128-ctr",
+                "aes256-cbc",
+                "aes128-cbc",
+            ],
+        );
+
+        let macs = supported(&session, MethodType::MacCs);
+        assert_contains(
+            "MAC",
+            &macs,
+            &[
+                "hmac-sha2-512",
+                "hmac-sha2-256",
+                "hmac-sha2-512-etm@openssh.com",
+                "hmac-sha2-256-etm@openssh.com",
+                "hmac-sha1",
+            ],
+        );
+    }
+}

@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 rust-version = "1.88"
 publish = false
@@ -22,7 +22,9 @@ regex = "1.11"
 rpassword = "7.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-ssh2 = { version = "0.9.6", features = ["vendored-openssl"] }
+# openssl-on-win32 makes libssh2 use its OpenSSL crypto backend on Windows
+# instead of WinCNG, which lacks curve25519/ECDH KEX and ed25519/ECDSA keys.
+ssh2 = { version = "0.9.6", features = ["vendored-openssl", "openssl-on-win32"] }
 zeroize = { version = "1.8", features = ["derive"] }
 
 [patch.crates-io]

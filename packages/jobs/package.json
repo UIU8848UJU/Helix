@@ -1,6 +1,6 @@
 {
   "name": "@helix/jobs",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Generic Task Runtime model shared by ssh-mcp and browser-mcp: task state machine, TaskPool (bounded queue, worker limit, priority, timeout, retention, metrics), wire-protocol helpers, Semaphore and shell quoting.",
   "type": "module",

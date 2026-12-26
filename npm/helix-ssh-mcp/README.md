@@ -18,7 +18,7 @@ and ask it to call `helix_help`; `localGuide` points at the installed guide.
 Offline single-file install:
 
 ```bash
-npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz
+npm install -g --omit=optional ./helix-ssh-mcp-0.5.2.tgz
 ```
 
 This tarball carries both Windows and Linux x64 daemons under `platform/`. When
@@ -51,6 +51,4 @@ running the deleted binary until it is terminated.
 
 ## Notes
 
-0.5.1 includes the `install` command, bundled platform binaries, the operations
-guide and CLAUDE.md integration. Publish order for registry updates: platform
-packages first (`helixd-win32-x64`, `helixd-linux-x64-gnu`), then `helix-ssh-mcp`.
+0.5.2 uses the OpenSSL crypto backend for libssh2 on Windows and Linux (curve25519/ECDH, ed25519/ECDSA/rsa-sha2, full legacy list) and keeps the 0.5.1 install command, bundled platform binaries, operations guide and CLAUDE.md integration.

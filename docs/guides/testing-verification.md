@@ -114,7 +114,7 @@
   - `C2` 为“预期非零退出”的守卫用例，`commercial_gate` v2 无法表达该语义，记为 BLOCKED。
 - `regression_claim = NOT_ASSESSED`：没有同环境历史基线。
 - 已知限制：
-  - ed25519 密钥受 libssh2 构建能力限制（RSA 已验证）；系统 `ssh` 可用不代表 libssh2 可用。
+  - Windows 与 Linux 的 libssh2 均使用 OpenSSL 后端，支持 curve25519/ECDH 与 ed25519/ECDSA/rsa-sha2；后量子混合 KEX（sntrup761x25519 / mlkem768x25519）、UMAC 与 DSA 不支持。
   - 无 `posix-rename` 服务器的回退路径无法在当前测试服务器触发。
   - Windows 本地替换在 rename 失败时才删除目标（非严格原子）；Windows 真机 E2E 目前不在 CI 中。
   - 255 字节文件名叠加 `.part` 后缀可能超过 `NAME_MAX`，未作为必测项。

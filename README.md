@@ -294,7 +294,7 @@ Claude Code 使用 `--scope user`，检测到 Codex CLI 时同时写入 Codex �
 会打印对应的手动注册命令。完成后重启客户端，并让 AI 先调用 `helix_help`（其 `localGuide`
 指向已安装的使用指南）。
 
-离线单文件安装：`npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz`，包内同时携带
+离线单文件安装：`npm install -g --omit=optional ./helix-ssh-mcp-0.5.2.tgz`，包内同时携带
 Windows 与 Linux x64 的 `helixd`（`platform/win32-x64`、`platform/linux-x64`），不依赖 registry 平台包。
 
 `helix-ssh-mcp` 通过 optional dependency 自动安装对应平台的 `helixd`
@@ -496,7 +496,7 @@ cargo build --release --workspace
 
 CI 强制执行：`cargo test --release --workspace`（ubuntu + windows）、`protocol-contract`、`ssh-runtime-e2e`、`sftp-recursive-e2e`（Docker OpenSSH）；E2E job 设置 `HELIX_SFTP_E2E_REQUIRE=1`，环境变量丢失会失败而不是静默跳过。
 
-未覆盖/受限：ed25519 依赖 libssh2 构建能力（RSA 已验证）；无 `posix-rename` 服务器的回退路径未在现有环境触发；Windows 的真机 E2E 目前为本地验证，CI 仅覆盖 Windows 单元测试。
+未覆盖/受限：Windows 与 Linux 的 libssh2 均使用 OpenSSL 后端，支持 curve25519/ECDH、ed25519/ECDSA/rsa-sha2 与完整 legacy 算法列表；后量子混合 KEX（sntrup761x25519 / mlkem768x25519）、UMAC 与 DSA 不支持；无 `posix-rename` 服务器的回退路径未在现有环境触发；Windows 的真机 E2E 目前为本地验证，CI 仅覆盖 Windows 单元测试。
 
 详见 [测试与验证标准](docs/guides/testing-verification.md)。
 
@@ -728,7 +728,7 @@ Codex when its CLI is present. If a client is missing it prints the correspondin
 manual registration command. Restart the client afterwards and ask the agent to call
 `helix_help`; its `localGuide` field points at the installed guide.
 
-Offline single-file install: `npm install -g --omit=optional ./helix-ssh-mcp-0.5.1.tgz`.
+Offline single-file install: `npm install -g --omit=optional ./helix-ssh-mcp-0.5.2.tgz`.
 The tarball carries both Windows and Linux x64 `helixd` binaries under `platform/`.
 
 `helix-ssh-mcp` installs the matching `helixd` platform package
@@ -931,7 +931,7 @@ Testing follows **testing-workflow 1.0** (STANDARD profile): Intake → Scenario
 
 CI enforces `cargo test --release --workspace` on ubuntu and windows, `protocol-contract`, `ssh-runtime-e2e`, and `sftp-recursive-e2e` (Docker OpenSSH). The E2E job sets `HELIX_SFTP_E2E_REQUIRE=1`, so a lost environment variable fails the build instead of skipping silently.
 
-Known limits: ed25519 support depends on the libssh2 build (RSA verified); the no-`posix-rename` fallback is not reachable on the current test servers; Windows real-host E2E is local verification while CI covers Windows units only.
+Known limits: libssh2 on Windows and Linux uses the OpenSSL backend and supports curve25519/ECDH, ed25519/ECDSA/rsa-sha2 and the full legacy algorithm list; post-quantum hybrid KEX (sntrup761x25519 / mlkem768x25519), UMAC and DSA are not supported; the no-`posix-rename` fallback is not reachable on the current test servers; Windows real-host E2E is local verification while CI covers Windows units only.
 
 See [Testing & Verification](docs/guides/testing-verification.md).
 

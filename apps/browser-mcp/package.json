@@ -1,6 +1,6 @@
 {
   "name": "@helix/browser-mcp",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Local Playwright/Chromium browser MCP server for AI agents: open, read, buttons, click, navigation, storageState.",
   "type": "module",
